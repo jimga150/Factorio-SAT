@@ -18,6 +18,7 @@ MAXIMUM_UNDERGROUND_LENGTHS = {
     'normal': 4,
     'fast': 6,
     'express': 8,
+    'turbo': 10,
 }
 
 

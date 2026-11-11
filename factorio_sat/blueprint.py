@@ -42,6 +42,8 @@ def decode_blueprint(string: str):
     compressed = base64.b64decode(string)
     raw_bytes = zlib.decompress(compressed)
     data = json.loads(raw_bytes)
+    if (int(data["blueprint"]["version"]) >> 48) != 1:
+        raise ValueError(f'Major version of blueprint must be 1, other major factorio versions are unsupported. version: {data["blueprint"]["version"]}')
     return data
 
 
@@ -260,7 +262,9 @@ def write_tile(tile: BaseTile) -> Dict[str, Any]:
 def convert_to_tiles(blueprint_or_json: str) -> np.ndarray:
     try:
         decoded_blueprint = decode_blueprint(blueprint_or_json)
-    except Exception:
+    except RuntimeError as e:
+        if "Invalid blueprint version" != str(e):
+            raise e
         try:
             tiles = json.loads(blueprint_or_json)
         except json.JSONDecodeError:

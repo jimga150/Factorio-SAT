@@ -3,10 +3,13 @@ import enum
 import functools
 import inspect
 import io
+import logging
 import shlex
 import subprocess
 import sys
 import tempfile
+import traceback
+from copy import copy
 from dataclasses import dataclass
 from typing import Any, Callable, Dict, Generic, Iterator, List, NamedTuple, Optional, Protocol, Sequence, Tuple, TypeVar, Union
 
@@ -14,10 +17,15 @@ import numpy as np
 from pysat.formula import CNF, IDPool
 from pysat.solvers import Solver
 
+from .direction import Direction
 from .ipasir import IPASIRLibrary
 from .tile import BaseTile
 from .util import ClauseList, LiteralType, read_number
 
+
+logger = logging.getLogger(__name__)
+
+trace_clauses = False
 
 class EdgeMode(enum.Enum):
     NO_WRAP = enum.auto()
@@ -291,7 +299,79 @@ class BaseGrid(Generic[InstanceType, ParsedType]):
 
         self.tiles = np.frompyfunc(lambda i, j: template.instantiate(self.pool), 2, 1)(*np.ogrid[0:height, 0:width])
 
-        self.clauses: ClauseList = []
+        self._clauses: ClauseList = []
+        self._access_traces = []
+        self._last_clauses: ClauseList = []
+        self._last_stacktrace = []
+
+        # maps index of clause to index of stack trace where it was added
+        self._clause_map: dict[int, int] = {}
+
+    @property
+    def clauses(self) -> ClauseList:
+
+        if not trace_clauses:
+            return self._clauses
+
+        new_clauses = self._clauses[len(self._last_clauses):]
+
+        if len(new_clauses) == 0:
+            return self._clauses
+
+        vars_of_interest: list[LiteralType] = [
+
+            # example literal values
+            # If populated, only clause additions that add clauses
+            # containing these literals (or their inverse) will be printed and mapped.
+
+            # 12884,
+            # 12250,
+            # 11620,
+            # 11619,
+            # 12254,
+            # 11578
+        ]
+
+        if len(vars_of_interest) > 0:
+            found_interest = False
+            for clause in new_clauses:
+                for var_of_interest in vars_of_interest:
+                    if var_of_interest in clause:
+                        found_interest = True
+                        break
+                if found_interest:
+                    break
+
+            if not found_interest:
+                return self._clauses
+
+        logger.debug("Clauses added to.")
+        logger.debug("Stack trace:")
+        for ti in self._last_stacktrace:
+            logger.debug(f"\t{ti}")
+        logger.debug("Clauses added:")
+        for clause in new_clauses:
+            logger.debug(f"\t{clause}")
+
+        new_access_trace_idx = len(self._access_traces)
+        self._access_traces.append(self._last_stacktrace)
+        for c_idx in range(len(self._last_clauses), len(self._clauses)):
+            self._clause_map[c_idx] = new_access_trace_idx
+
+        self._last_clauses = copy(self._clauses)
+        self._last_stacktrace = traceback.format_stack(limit=5)
+
+        logger.debug(f"num clauses: {len(self._clauses)}")
+
+        return self._clauses
+
+    @clauses.setter
+    def clauses(self, clauses: ClauseList) -> None:
+        self._clauses = clauses
+
+    @clauses.deleter
+    def clauses(self) -> None:
+        del self._clauses
 
     @property
     def total_variables(self):
@@ -392,6 +472,41 @@ class BaseGrid(Generic[InstanceType, ParsedType]):
         mapping = {abs(lit): lit > 0 for lit in solution}
         return np.frompyfunc(functools.partial(self.parse_cell, mapping), 1, 1)(self.tiles)
 
+    def parse_clause(self, clause: List[LiteralType]):
+        # from a clause, return a corresponding list
+        # where each item is either a string representing what that literal can be decoded into
+        #   (currently this only supports tile properties),
+        # or None if it cannot be decoded
+        abs_clause = [abs(x) for x in clause]
+        ans: list[Optional[tuple[str, bool]]] = [None for _ in clause]
+        for y in range(self.height):
+            for x in range(self.width):
+                tile = self.get_tile_instance(x, y)
+                tile_dict = tile._asdict()
+
+                for k, v in tile_dict.items():
+                    if "all_direction" in k or "type" in k:
+                        # redundant item, skip
+                        continue
+                    if isinstance(v, LiteralType):
+                        if v in abs_clause:
+                            idx = abs_clause.index(v)
+                            ans[idx] = (f"Tile({x}, {y}).{k}", clause[idx] > 0)
+                        continue
+                    if isinstance(v, List):
+                        for i, vi in enumerate(v):
+                            if vi in abs_clause:
+                                idx = abs_clause.index(vi)
+                                arr_idx = i
+                                if "direction" in k or "underground" in k:
+                                    arr_idx = Direction(arr_idx)
+                                ans[idx] = (f"Tile({x}, {y}).{k}[{arr_idx}]", clause[idx] > 0)
+                        continue
+                    assert False, f"{type(v)} is not supported"
+
+        return ans
+
+
     def check(self, solver: str = 'g3'):
         return self.solve(solver) is not None
 
@@ -416,23 +531,49 @@ class BaseGrid(Generic[InstanceType, ParsedType]):
 
     def itersolve(self, important_variables=set(), solver: str = 'g3') -> Iterator[np.ndarray]:
         if solver.startswith('cmd:'):
+            logger.debug("Unsat core extraction not supported for 'cmd:' solvers")
             solution = run_command_solver(solver[4:], self.clauses)
             if solution is None:
                 return
             yield self.parse_solution(solution)
         else:
+
+            # add selector terms for unsat core extraction
+            max_var = max((abs(lit) for clause in self.clauses for lit in clause), default=0)
+            selectors = [max_var + i + 1 for i in range(len(self.clauses))]
+            tagged_clauses = [clause + [-selector] for clause, selector in zip(self.clauses, selectors)]
+
             if solver.startswith('lib:'):
                 s = IPASIRLibrary(solver[4:]).create_solver()
-                s.add_clauses(self.clauses)
+                s.add_clauses(tagged_clauses)
             else:
-                s = Solver(name=solver, bootstrap_with=self.clauses)
+                s = Solver(name=solver, bootstrap_with=tagged_clauses)
 
             with s:
-                while s.solve():
+                while s.solve(assumptions=selectors):
                     solution = s.get_model()
                     yield self.parse_solution(solution)
 
                     s.add_clause([-lit for lit in solution if abs(lit) in important_variables])
+                else:
+                    if (not trace_clauses) or (not logger.isEnabledFor(logging.DEBUG)):
+                        return
+
+                    core = s.get_core()
+                    logger.debug(f"{solver}: Unsat core:")
+                    logger.debug(core)
+
+                    # zero-based positions in `clauses`
+                    core_indices = [selectors.index(s) for s in core]
+
+                    logger.debug("Core indices:")
+                    logger.debug(core_indices)
+
+                    unsat_core = [self.clauses[i] for i in core_indices]
+                    logger.debug("Clauses pointed to by those:")
+                    for clause in unsat_core:
+                        logger.debug(f"{clause}: {self.parse_clause(clause)}")
+
 
     def write(self, filename: str, comments: Optional[List[str]] = None):
         cnf = CNF(from_clauses=self.clauses)

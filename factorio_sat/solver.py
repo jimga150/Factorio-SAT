@@ -219,6 +219,12 @@ class Grid(FactorioGrid[TileTemplate, Dict[str, Any]]):
                     self.clauses.append([-tile.is_input])
                     self.clauses.append([-tile.is_output])
 
+        # make input belts straight
+        for x in range(self.width):
+            for y in range(self.height):
+                tile = self.get_tile_instance(x, y)
+                self.clauses += implies([tile.is_input], set_numbers_equal(tile.input_direction, tile.output_direction))
+
     def set_tile(self, x: int, y: int, tile: BaseTile):
         tile_instance = self.get_tile_instance(x, y)
 

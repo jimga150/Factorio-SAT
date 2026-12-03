@@ -240,7 +240,11 @@ def create_balancer(network, width: int, height: int, underground_length: int) -
                         grid.clauses += implies(precondition + [tile01.input_direction[direction]], set_number(colour, tile01.colour))
                     else:
                         grid.clauses += implies(precondition, [[tile00.input_direction[direction]], [tile01.input_direction[direction]]])
-                        grid.clauses += implies(precondition, set_numbers(*input_colours, tile00.colour, tile01.colour))
+                        grid.clauses += implies(
+                            precondition,
+                            set_numbers(*input_colours, tile00.colour, tile01.colour) +
+                            set_numbers(*input_colours, tile01.colour, tile00.colour)
+                        )
 
                     colour_a, colour_b = output_colours
                     if colour_a is None or colour_b is None:
@@ -254,7 +258,11 @@ def create_balancer(network, width: int, height: int, underground_length: int) -
                         grid.clauses += implies(precondition + [tile01.output_direction[direction]], set_number(colour, tile11.colour))
                     else:
                         grid.clauses += implies(precondition, [[tile00.output_direction[direction]], [tile01.output_direction[direction]]])
-                        grid.clauses += implies(precondition, set_numbers(*output_colours, tile10.colour, tile11.colour))
+                        grid.clauses += implies(
+                            precondition,
+                            set_numbers(*output_colours, tile10.colour, tile11.colour) +
+                            set_numbers(*output_colours, tile11.colour, tile10.colour)
+                        )
     return grid
 
 

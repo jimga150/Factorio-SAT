@@ -310,6 +310,8 @@ class BaseGrid(Generic[InstanceType, ParsedType]):
     @property
     def clauses(self) -> ClauseList:
 
+        return self._clauses
+
         if not trace_clauses:
             return self._clauses
 

@@ -95,7 +95,7 @@ def plot(network, filename=None, engine='dot'):
             colour_occurences[colour].add((INPUT_SIDE, i))
 
     for i, _ in enumerate(network):
-        g.node(str(i), label='')
+        g.node(str(i))
 
     for colour, occurences in colour_occurences.items():
         output_count = sum(side == OUTPUT_SIDE for side, _ in occurences)

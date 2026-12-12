@@ -41,6 +41,7 @@ def prevent_empty_along_underground(grid: Grid):
 
 
 def prevent_small_loops(grid: Grid):
+    # prevents tight wheels of belts which serve no purpose
     for x in range(grid.width - 1):
         for y in range(grid.height - 1):
             tile00 = grid.get_tile_instance(x + 0, y + 0)
@@ -222,6 +223,9 @@ def expand_underground(grid: Grid, min_x: int = 0, min_y: int = 0, max_x: Option
 
 
 def prevent_belt_hooks(grid: Grid):
+    # a belt hook is a 2x2 set of belts that form a hilbert path through those tiles
+    # in this case, it would be less space and belts to cut from the input tile to the output tile
+    # instead of detouring through the other two tiles
     for x in range(grid.width):
         for y in range(grid.height):
             tile00 = grid.get_tile_instance(x, y)
@@ -237,6 +241,76 @@ def prevent_belt_hooks(grid: Grid):
 
                     if any(tile is None for tile in (tile01, tile10, tile11)):
                         continue
+
+                    # direction: ->
+                    # tangent: ^
+                    # 10, 11
+                    # 00, 01
+
+                    # in direction: ->, out_direction: ^
+                    # grid.clauses.append([
+                    #     -tile00.is_belt,
+                    #     -tile00.input_direction[RIGHT],
+                    #     -tile00.output_direction[RIGHT],
+                    #
+                    #     -tile01.output_direction[UP],
+                    #
+                    #     -tile11.output_direction[LEFT],
+                    #
+                    #     -tile10.is_belt,
+                    #     -tile10.output_direction[UP],
+                    # ])
+                    # ^-, <|
+                    # ->, -^
+
+                    # in direction: ->, out_direction: <-
+                    # grid.clauses.append([
+                    #     -tile00.is_belt,
+                    #     -tile00.input_direction[RIGHT],
+                    #     -tile00.output_direction[RIGHT],
+                    #
+                    #     -tile01.output_direction[UP],
+                    #
+                    #     -tile11.output_direction[LEFT],
+                    #
+                    #     -tile10.is_belt,
+                    #     -tile10.output_direction[LEFT],
+                    # ])
+                    # <-, <|
+                    # ->, -^
+
+                    # in direction: ^, out_direction: ^
+                    # grid.clauses.append([
+                    #     -tile00.is_belt,
+                    #     -tile00.input_direction[UP],
+                    #     -tile00.output_direction[RIGHT],
+                    #
+                    #     -tile01.output_direction[UP],
+                    #
+                    #     -tile11.output_direction[LEFT],
+                    #
+                    #     -tile10.is_belt,
+                    #     -tile10.output_direction[UP],
+                    # ])
+                    # ^-, <-
+                    # |>, -^
+
+                    # in direction: ^, out_direction: <-
+                    # grid.clauses.append([
+                    #     -tile00.is_belt,
+                    #     -tile00.input_direction[UP],
+                    #     -tile00.output_direction[RIGHT],
+                    #
+                    #     -tile01.output_direction[UP],
+                    #
+                    #     -tile11.output_direction[LEFT],
+                    #
+                    #     -tile10.is_belt,
+                    #     -tile10.output_direction[LEFT],
+                    # ])
+                    # <-, <-
+                    # |>, -^
+
 
                     for in_direction in (direction, tangent):
                         for out_direction in (tangent, inverse):
@@ -286,6 +360,8 @@ def prevent_mergeable_underground(grid: Grid):
 
 
 def prevent_semicircles(grid: Grid):
+    # a semicircle is a sort of "half loop" of belts carving a path flanking three of four sides of an empty tile
+    # in this case it would save belts and space to just have the belts pass through the empty tile
     for x in range(grid.width):
         for y in range(grid.height):
             for direction in Direction:
@@ -298,6 +374,96 @@ def prevent_semicircles(grid: Grid):
 
                     if (tiles == None).any():
                         continue
+
+                    # direction: ->
+                    # tangent: ^
+                    # inverse_tangent: v
+                    # 10, 11, 12
+                    # 00, 01, 02
+
+                    # in direction: ->, out_direction: v
+                    # grid.clauses.append([
+                    #     -tiles[0, 0].input_direction[RIGHT],
+                    #
+                    #
+                    #     *tiles[0, 1].all_direction,
+                    #
+                    #     -tiles[0, 2].input_direction[DOWN],
+                    #     -tiles[0, 2].output_direction[DOWN],
+                    #     *([tiles[0, 2].is_splitter]),
+                    #
+                    #     -tiles[1, 0].input_direction[UP],
+                    #
+                    #     -tiles[1, 1].input_direction[RIGHT],
+                    #     tiles[1, 1].is_splitter,
+                    #
+                    #     -tiles[1, 2].input_direction[RIGHT],
+                    # ])
+                    # |>, ->, -v
+                    # -^,   ,  v
+
+                    # in direction: ->, out_direction: ->
+                    # grid.clauses.append([
+                    #     -tiles[0, 0].input_direction[RIGHT],
+                    #
+                    #
+                    #     *tiles[0, 1].all_direction,
+                    #
+                    #     -tiles[0, 2].input_direction[DOWN],
+                    #     -tiles[0, 2].output_direction[RIGHT],
+                    #
+                    #
+                    #     -tiles[1, 0].input_direction[UP],
+                    #
+                    #     -tiles[1, 1].input_direction[RIGHT],
+                    #     tiles[1, 1].is_splitter,
+                    #
+                    #     -tiles[1, 2].input_direction[RIGHT],
+                    # ])
+                    # |>, ->, -v
+                    # ^-,   , |>
+
+                    # in direction: ^, out_direction: v
+                    # grid.clauses.append([
+                    #     -tiles[0, 0].input_direction[UP],
+                    #     *([tiles[0, 0].is_splitter]),
+                    #
+                    #     *tiles[0, 1].all_direction,
+                    #
+                    #     -tiles[0, 2].input_direction[DOWN],
+                    #     -tiles[0, 2].output_direction[DOWN],
+                    #     *([tiles[0, 2].is_splitter]),
+                    #
+                    #     -tiles[1, 0].input_direction[UP],
+                    #
+                    #     -tiles[1, 1].input_direction[RIGHT],
+                    #     tiles[1, 1].is_splitter,
+                    #
+                    #     -tiles[1, 2].input_direction[RIGHT],
+                    # ])
+                    # |>, ->, -v
+                    # |^,   , |v
+
+                    # in direction: ^, out_direction: ->
+                    # grid.clauses.append([
+                    #     -tiles[0, 0].input_direction[UP],
+                    #     *([tiles[0, 0].is_splitter]),
+                    #
+                    #     *tiles[0, 1].all_direction,
+                    #
+                    #     -tiles[0, 2].input_direction[DOWN],
+                    #     -tiles[0, 2].output_direction[RIGHT],
+                    #
+                    #
+                    #     -tiles[1, 0].input_direction[UP],
+                    #
+                    #     -tiles[1, 1].input_direction[RIGHT],
+                    #     tiles[1, 1].is_splitter,
+                    #
+                    #     -tiles[1, 2].input_direction[RIGHT],
+                    # ])
+                    # |>, ->, -v
+                    # ^|,   , |>
 
                     for in_direction in (direction, tangent):
                         for out_direction in (inverse_tangent, direction):
@@ -322,6 +488,12 @@ def prevent_semicircles(grid: Grid):
 
 def prevent_underground_hook(grid: Grid):
     # TODO Make sound
+    # an underground hook is a pattern where a belt path connecting to an underground wrap to the side of that
+    # underground, while the space on the other side of the underground's face (its exit/entrance) is an empty tile
+    # this is because you could instead have that underground be in that empty space, and use less belts and less space.
+    # Of note for understanding this: the property "underground" is an array of literals corresponding to the four directions
+    # tile.underground[N] is true iff the tile has an "underground belt" passing under it in direction N.
+    # this is NOT the same as being an underground entrance or exit, which are separate named properties.
     for x in range(grid.width):
         for y in range(grid.height):
             tile_underground_transition = grid.get_tile_instance(x, y)
@@ -348,6 +520,96 @@ def prevent_underground_hook(grid: Grid):
                     tile_c = grid.get_tile_instance_offset(x, y, -dx1, -dy1)
                     if tile_c is None:
                         continue
+
+                    # x ->
+                    # y ^
+                    # direction: ->
+                    # inv_direction: <-
+                    # tangent: ^
+                    # inv_tangent: v
+
+                    # a , U , e
+                    # b , c
+
+                    # in_direction: <-
+                    # grid.clauses.append([
+                    #     *tile_empty.all_direction,
+                    #     -tile_empty.underground[RIGHT],
+                    #
+                    #     tile_underground_transition.underground[RIGHT],
+                    #
+                    #     # -tile_a.output_direction[RIGHT],
+                    #     -tile_a.input_direction[UP],
+                    #
+                    #     # -tile_b.output_direction[UP],
+                    #     -tile_b.input_direction[LEFT],
+                    #
+                    #     # -tile_c.output_direction[LEFT],
+                    #     -tile_c.input_direction[LEFT],
+                    #     tile_c.is_splitter,
+                    # ])
+                    # | ,   , -->
+                    # ^-, <-
+
+                    # in_direction: ^
+                    # grid.clauses.append([
+                    #     *tile_empty.all_direction,
+                    #     -tile_empty.underground[RIGHT],
+                    #
+                    #     tile_underground_transition.underground[RIGHT],
+                    #
+                    #     # -tile_a.output_direction[RIGHT],
+                    #     -tile_a.input_direction[UP],
+                    #
+                    #     # -tile_b.output_direction[UP],
+                    #     -tile_b.input_direction[LEFT],
+                    #
+                    #     # -tile_c.output_direction[LEFT],
+                    #     -tile_c.input_direction[UP],
+                    #     tile_c.is_splitter,
+                    # ])
+                    # |>, >U, -->
+                    # ^-, <|
+
+                    # out_direction: ->
+                    # grid.clauses.append([
+                    #     *tile_empty.all_direction,
+                    #     -tile_empty.underground[LEFT],
+                    #
+                    #     tile_underground_transition.underground[LEFT],
+                    #
+                    #     # -tile_a.input_direction[LEFT],
+                    #     -tile_a.output_direction[DOWN],
+                    #
+                    #     # -tile_b.input_direction[DOWN],
+                    #     -tile_b.output_direction[RIGHT],
+                    #
+                    #     # -tile_c.input_direction[RIGHT],
+                    #     -tile_c.output_direction[RIGHT],
+                    #     tile_c.is_splitter,
+                    # ])
+                    # v-, <U, <--
+                    # |>, ->
+
+                    # out_direction: v
+                    # grid.clauses.append([
+                    #     *tile_empty.all_direction,
+                    #     -tile_empty.underground[LEFT],
+                    #
+                    #     tile_underground_transition.underground[LEFT],
+                    #
+                    #     # -tile_a.input_direction[LEFT],
+                    #     -tile_a.output_direction[DOWN],
+                    #
+                    #     # -tile_b.input_direction[DOWN],
+                    #     -tile_b.output_direction[RIGHT],
+                    #
+                    #     # -tile_c.input_direction[RIGHT],
+                    #     -tile_c.output_direction[DOWN],
+                    #     tile_c.is_splitter,
+                    # ])
+                    # v-, <U, <--
+                    # |>, -v
 
                     for in_direction in (inv_direction, tangent):
                         grid.clauses.append([
@@ -388,6 +650,10 @@ def prevent_underground_hook(grid: Grid):
 
 def prevent_zigzags(grid: Grid):
     # TODO Make sound
+    # a zigzag is when belts are carving a diagonal path by curving back and forth through a step patterns
+    # this only prevents that pattern where there is an empty tile inside a curve
+    # this doesnt save space or belts, but it does reduce the number of ways a belt path can exist,
+    # thus reducing the solution space without forcing no-solution scenarios where there otherwise might be one.
     for direction in Direction:
         for tangent in (direction.next, direction.prev):
             for tiles in grid.iterate_tile_blocks(direction.vec, 2, tangent.vec, 2):
@@ -518,11 +784,76 @@ def prevent_spirals(grid: Grid):
 
 
 def prevent_belt_parallel_splitter(grid: Grid):
+    # prevents a belt path from occupying the tile right at the mouth of a given splitter input (or output)
+    # but then snaking to the other mouth instead
+    # saves belts, and sometimes space
     for direction in Direction:
         for across_direction, is_head in ((direction.next, True), (direction.prev, False)):
             for block in grid.iterate_tile_blocks(direction.vec, 2, across_direction.vec, 2):
                 if (block == None).any():
                     continue
+
+                # direction: ->
+
+                # across_direction: ^, is_head: True, in_direction: ->
+                # grid.clauses.append(invert_components([
+                #     block[0, 0].input_direction[RIGHT],
+                #     block[0, 0].output_direction[RIGHT],
+                #
+                #     *([-block[0, 0].is_splitter]),
+                #
+                #     block[1, 0].output_direction[UP],
+                #
+                #     block[1, 1].is_splitter,
+                #     set_literal(block[1, 1].is_splitter_head, True),
+                # ]))
+                # [  ],[|^]
+                #  -> , -^
+
+                # across_direction: ^, is_head: True, in_direction: ^
+                # grid.clauses.append(invert_components([
+                #     block[0, 0].input_direction[UP],
+                #     block[0, 0].output_direction[RIGHT],
+                #
+                #
+                #
+                #     block[1, 0].output_direction[UP],
+                #
+                #     block[1, 1].is_splitter,
+                #     set_literal(block[1, 1].is_splitter_head, True),
+                # ]))
+                # [  ],[|^]
+                #  |> , -^
+
+                # across_direction: v, is_head: False, in_direction: ->
+                # grid.clauses.append(invert_components([
+                #     block[0, 0].input_direction[RIGHT],
+                #     block[0, 0].output_direction[RIGHT],
+                #
+                #     *([-block[0, 0].is_splitter]),
+                #
+                #     block[1, 0].output_direction[DOWN],
+                #
+                #     block[1, 1].is_splitter,
+                #     set_literal(block[1, 1].is_splitter_head, False),
+                # ]))
+                #  -> , -v
+                # [  ],[|v]
+
+                # across_direction: v, is_head: False, in_direction: v
+                # grid.clauses.append(invert_components([
+                #     block[0, 0].input_direction[DOWN],
+                #     block[0, 0].output_direction[RIGHT],
+                #
+                #
+                #
+                #     block[1, 0].output_direction[DOWN],
+                #
+                #     block[1, 1].is_splitter,
+                #     set_literal(block[1, 1].is_splitter_head, False),
+                # ]))
+                #  |> , -v
+                # [  ],[|v]
 
                 for in_direction in (direction, across_direction):
                     grid.clauses.append(invert_components([

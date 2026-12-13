@@ -240,10 +240,15 @@ def create_balancer(network, width: int, height: int, underground_length: int) -
                         grid.clauses += implies(precondition + [tile01.input_direction[direction]], set_number(colour, tile01.colour))
                     else:
                         grid.clauses += implies(precondition, [[tile00.input_direction[direction]], [tile01.input_direction[direction]]])
+
+                        # colors can enter splitter in one of two orders
+                        is_01_order = grid.pool._next()
+                        grid.clauses += implies([is_01_order], set_numbers(*input_colours, tile00.colour, tile01.colour))
+                        is_10_order = grid.pool._next()
+                        grid.clauses += implies([is_10_order], set_numbers(*input_colours, tile01.colour, tile00.colour))
                         grid.clauses += implies(
                             precondition,
-                            set_numbers(*input_colours, tile00.colour, tile01.colour) +
-                            set_numbers(*input_colours, tile01.colour, tile00.colour)
+                            [[is_01_order, is_10_order], [-is_01_order, -is_10_order]]
                         )
 
                     colour_a, colour_b = output_colours
@@ -258,10 +263,15 @@ def create_balancer(network, width: int, height: int, underground_length: int) -
                         grid.clauses += implies(precondition + [tile01.output_direction[direction]], set_number(colour, tile11.colour))
                     else:
                         grid.clauses += implies(precondition, [[tile00.output_direction[direction]], [tile01.output_direction[direction]]])
+
+                        # colors can exit splitter in one of two orders
+                        is_01_order = grid.pool._next()
+                        grid.clauses += implies([is_01_order], set_numbers(*output_colours, tile10.colour, tile11.colour))
+                        is_10_order = grid.pool._next()
+                        grid.clauses += implies([is_10_order], set_numbers(*output_colours, tile11.colour, tile10.colour))
                         grid.clauses += implies(
                             precondition,
-                            set_numbers(*output_colours, tile10.colour, tile11.colour) +
-                            set_numbers(*output_colours, tile11.colour, tile10.colour)
+                            [[is_01_order, is_10_order], [-is_01_order, -is_10_order]]
                         )
     return grid
 

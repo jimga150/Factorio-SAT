@@ -242,7 +242,8 @@ class Grid(FactorioGrid[TileTemplate, Dict[str, Any]]):
             elif isinstance(tile, UndergroundBelt):
                 self.clauses.append([tile_instance.is_underground_in if tile.is_input else tile_instance.is_underground_out])
 
-            if tile.input_direction is not None:
+            if (tile.input_direction is not None) and isinstance(tile, UndergroundBelt):
+                # avoid setting input direction for preset belts--other neighboring belts could persuade this to be other values
                 self.clauses += [[tile_instance.input_direction[tile.input_direction]]]
 
             if tile.output_direction is not None:

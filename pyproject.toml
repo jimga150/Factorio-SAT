@@ -20,10 +20,14 @@ dependencies = [
     "numpy",
     "python-sat",
     "luaparser",
-    "pygame",
     "pillow",
-    "PyOpenGL",
     "graphviz",
+]
+
+[project.optional-dependencies]
+render = [
+    "pygame",
+    "PyOpenGL",
     "ffmpeg-python",
 ]
 

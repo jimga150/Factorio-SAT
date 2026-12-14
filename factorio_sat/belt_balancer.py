@@ -334,11 +334,12 @@ def prevent_double_edge_belts(grid: Grid):
             ])
 
 
-def set_nonempty_tiles(grid: Grid, blueprint_or_json: str):
+def set_nonempty_tiles(grid: Grid, blueprint_or_json: str, offset: tuple[int, int] = (0, 0)):
     tiles = blueprint.convert_to_tiles(blueprint_or_json)
+    offset_y, offset_x = offset
     for (row, col), tile in np.ndenumerate(tiles):
         if not isinstance(tile, EmptyTile):
-            grid.set_tile(col, row, tile)
+            grid.set_tile(col + offset_x, row + offset_y, tile)
 
 
 def main():
@@ -374,6 +375,8 @@ def main():
     parser.add_argument('--all', action='store_true', help='Generate all belt balancers')
     parser.add_argument('--solver', type=str, default='Glucose3', help='Backend SAT solver to use')
     parser.add_argument('--partial', type=argparse.FileType('r'), help='Partial balancer to base solution from')
+    parser.add_argument('--partial-offset-y', type=int, default=0, help='Offsets partial balancer from the top edge of the grid')
+    parser.add_argument('--partial-offset-x', type=int, default=0, help='Offsets partial balancer from the left edge of the grid')
 
     args = parser.parse_args()
 
@@ -436,7 +439,7 @@ def main():
 
     if args.partial is not None:
         with args.partial:
-            set_nonempty_tiles(grid, args.partial.read())
+            set_nonempty_tiles(grid, args.partial.read(), (args.partial_offset_y, args.partial_offset_x))
 
     if args.turn_90:
         setup_balancer_ends_90(grid, network, not args.ungroup_inputs, not args.ungroup_outputs, args.use_ends)

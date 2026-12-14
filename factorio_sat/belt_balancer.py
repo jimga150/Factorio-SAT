@@ -118,14 +118,14 @@ def setup_balancer_output(grid: Grid, tiles: Sequence[TileTemplate], direction: 
     return offsets
 
 
-def setup_balancer_ends(grid: Grid, network, aligned: bool, group: bool, use_ends: bool):
+def setup_balancer_ends(grid: Grid, network, aligned: bool, group_inputs: bool, group_outputs: bool, use_ends: bool):
     (_, input_count), (_, output_count) = get_input_output_colours(network.elements())
 
     start_tiles = [grid.get_tile_instance(0, y) for y in range(grid.height)]
     end_tiles = [grid.get_tile_instance(grid.width - 1, y) for y in range(grid.height)]
 
-    start_offsets = setup_balancer_input(grid, start_tiles, 0, input_count, group, not use_ends)
-    end_offsets = setup_balancer_output(grid, end_tiles, 0, output_count, group, not use_ends)
+    start_offsets = setup_balancer_input(grid, start_tiles, 0, input_count, group_inputs, not use_ends)
+    end_offsets = setup_balancer_output(grid, end_tiles, 0, output_count, group_outputs, not use_ends)
 
     if aligned:
         if input_count >= output_count:
@@ -136,13 +136,13 @@ def setup_balancer_ends(grid: Grid, network, aligned: bool, group: bool, use_end
                 grid.clauses += implies([end_offset], [start_offsets[i:(i + 1 + output_count - input_count)]])
 
 
-def setup_balancer_ends_90(grid: Grid, network, group: bool, use_ends: bool):
+def setup_balancer_ends_90(grid: Grid, network, group_inputs: bool, group_outputs: bool, use_ends: bool):
     (_, input_count), (_, output_count) = get_input_output_colours(network.elements())
 
     start_tiles = [grid.get_tile_instance(0, y) for y in range(grid.height)]
     end_tiles = [grid.get_tile_instance(x, grid.height - 1) for x in range(grid.width)]
-    setup_balancer_input(grid, start_tiles, 0, input_count, group, not use_ends)
-    setup_balancer_output(grid, end_tiles, 3, output_count, group, not use_ends)
+    setup_balancer_input(grid, start_tiles, 0, input_count, group_inputs, not use_ends)
+    setup_balancer_output(grid, end_tiles, 3, output_count, group_outputs, not use_ends)
 
 
 def setup_balancer_ends_180(grid: Grid, network):
@@ -348,7 +348,11 @@ def main():
     parser.add_argument('height', type=int, help='Belt balancer maximum height')
     parser.add_argument('--90', action='store_true', dest='turn_90', help='Make 90 degree balancer')
     parser.add_argument('--180', action='store_true', dest='turn_180', help='Make 180 degree balancer')
-    parser.add_argument('--ungroup-ios', action='store_true', dest='ungroup_ios', help='allow I/Os to spread out along edge')
+    parser.add_argument('--ungroup-ios', action='store_true', dest='ungroup_ios', help='allow I/Os to spread out along both edges')
+    parser.add_argument('--ungroup-inputs', action='store_true', dest='ungroup_inputs',
+                        help='allow I/Os to spread out along input edge')
+    parser.add_argument('--ungroup-outputs', action='store_true', dest='ungroup_outputs',
+                        help='allow I/Os to spread out along output edge')
     parser.add_argument('--custom', action='store_true', help="Don't set up balancer ends (you can set them up manually with --partial)")
     parser.add_argument('--edge-splitters', action='store_true',
                         help='Enforce that any splitter that has both connections to the input/output of the balancer must be placed on the edge')
@@ -385,8 +389,18 @@ def main():
     if args.break_symmetry and args.turn_90:
         raise RuntimeError('--break-symmetry and --90 are mutually exclusive')
 
-    if not args.ungroup_ios and args.turn_180:
+    if args.ungroup_ios and args.turn_180:
         raise RuntimeError('--turn-180 and --ungroup-ios are mutually exclusive')
+
+    if args.ungroup_inputs and args.turn_180:
+        raise RuntimeError('--turn-180 and --ungroup-inputs are mutually exclusive')
+
+    if args.ungroup_outputs and args.turn_180:
+        raise RuntimeError('--turn-180 and --ungroup-outputs are mutually exclusive')
+
+    if args.ungroup_ios:
+        args.ungroup_inputs = True
+        args.ungroup_outputs = True
 
     network = open_network(args.network)
     args.network.close()
@@ -425,13 +439,13 @@ def main():
             set_nonempty_tiles(grid, args.partial.read())
 
     if args.turn_90:
-        setup_balancer_ends_90(grid, network, not args.ungroup_ios, args.use_ends)
+        setup_balancer_ends_90(grid, network, not args.ungroup_inputs, not args.ungroup_outputs, args.use_ends)
     elif args.turn_180:
         setup_balancer_ends_180(grid, network)
     elif args.custom:
         pass
     else:
-        setup_balancer_ends(grid, network, args.aligned, not args.ungroup_ios, args.use_ends)
+        setup_balancer_ends(grid, network, args.aligned, not args.ungroup_inputs, not args.ungroup_outputs, args.use_ends)
 
     for solution in grid.itersolve(solver=args.solver, ignore_colour=True):
         print(json.dumps(solution.tolist()))

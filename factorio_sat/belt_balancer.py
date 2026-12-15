@@ -9,7 +9,7 @@ from .direction import Direction
 from . import optimisations
 from . import blueprint
 from .cardinality import library_atleast, library_equals, quadratic_one
-from .network import deduplicate_network, get_input_output_colours, open_network
+from .network import deduplicate_network, get_input_output_colours, parse_network_str
 from .solver import Grid, TileTemplate
 from .template import OneHotTemplate
 from .tile import EmptyTile, Belt
@@ -383,6 +383,8 @@ def make_parser():
 def main():
     args = make_parser().parse_args()
 
+    with args.network as nf:
+        args.network = nf.read()
 
     for s in belt_balancer(args.network, args.width, args.height, **vars(args)):
         print(s)
@@ -420,8 +422,7 @@ def belt_balancer(*iargs, **kwargs) -> list[str]:
         args.ungroup_inputs = True
         args.ungroup_outputs = True
 
-    network = open_network(args.network)
-    args.network.close()
+    network = parse_network_str(args.network)
 
     network = deduplicate_network(network)
 

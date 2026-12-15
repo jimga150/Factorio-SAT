@@ -4,7 +4,7 @@ import copy
 import json
 import math
 from os import path
-from typing import Tuple
+from typing import Tuple, Optional
 
 import numpy as np
 from pysat.solvers import Solver
@@ -336,27 +336,32 @@ def open_network(file):
         file = open(file)
 
     try:
-        network = []
-        for line in file.readlines():
-            line = line.strip()
-            if len(line) == 0:
-                continue
-
-            if line.startswith('#'):
-                continue
-
-            colours = [int(colour) for colour in line.split()]
-
-            for i, colour in enumerate(colours):
-                if colour == -1:
-                    colours[i] = None
-
-            if len(colours) != 4:
-                raise ValueError('Invalid file')
-            network.append((tuple(colours[:2]), tuple(colours[2:])))
+        network = parse_network_str(file.read())
     finally:
         if require_close:
             file.close()
+    return network
+
+
+def parse_network_str(net_str: str) -> list[tuple[int, int]]:
+    network = []
+    for line in net_str.splitlines():
+        line = line.strip()
+        if len(line) == 0:
+            continue
+
+        if line.startswith('#'):
+            continue
+
+        colours = [int(colour) for colour in line.split()]
+
+        for i, colour in enumerate(colours):
+            if colour == -1:
+                colours[i] = None
+
+        if len(colours) != 4:
+            raise ValueError('Invalid network string')
+        network.append((tuple(colours[:2]), tuple(colours[2:])))
     return network
 
 
@@ -717,42 +722,51 @@ def main():
     args = parser.parse_args()
 
     if args.mode == 'create':
-        if args.size <= 1:
-            raise RuntimeError('Input size too small')
-
-        network = create_benes_network(args.size)
-
-        with args.network:
-            save_network(args.network, network)
+        network_create(args.network, args.size)
     elif args.mode == 'render':
-        with args.network:
-            network = open_network(args.network)
-
-        plot(network, args.output, args.engine)
+        with args.network as nf:
+            network_render(nf.read(), args.output, args.engine)
     elif args.mode == 'parse':
-        tiles = np.array(json.loads(input()))
-        for i, row in enumerate(tiles):
-            for j, item in enumerate(row):
-                tiles[i, j] = blueprint.read_tile(item)
-
-        network = parse_network(tiles, args.assume_valid_output)
-        network = tidy_network(network)
-
-        with args.output:
-            save_network(args.output, network)
+        network_parse(input(), args.output, args.assume_valid_output)
+    elif args.mode == 'flip':
+        with args.input_network as inf:
+            network_flip(inf.read(), args.output_network)
     else:
-        with args.input_network:
-            in_network = open_network(args.input_network)
+        assert False
 
-        if args.mode == 'flip':
-            out_network = flip_network(in_network)
-            out_network = out_network[::-1]
-        else:
-            assert False
+def network_create(network_filename: str, size: int):
+    if size <= 1:
+        raise RuntimeError('Input size too small')
 
-        with args.output_network:
-            save_network(args.output_network, out_network)
+    network = create_benes_network(size)
+    save_network(network_filename, network)
 
+def network_render(network: str, output_filename: Optional[str] = None, engine: str = 'dot'):
+    if output_filename is not None:
+        output_filename_parts = output_filename.split('.')
+        if len(output_filename_parts) == 1:
+            output_filename = output_filename + '.png'
+    else:
+        output_filename = "SAT_Network.png"
+    network = parse_network_str(network)
+    plot(network, output_filename, engine)
+
+def network_parse(sat_bp: str, network_filename: str, assume_valid_output: bool = False):
+    tiles = np.array(json.loads(sat_bp))
+    for i, row in enumerate(tiles):
+        for j, item in enumerate(row):
+            tiles[i, j] = blueprint.read_tile(item)
+
+    network = parse_network(tiles, assume_valid_output)
+    network = tidy_network(network)
+
+    save_network(network_filename, network)
+
+def network_flip(in_network: str, out_network_filename: str):
+    in_network = parse_network_str(in_network)
+    out_network = flip_network(in_network)
+    out_network = out_network[::-1]
+    save_network(out_network_filename, out_network)
 
 if __name__ == '__main__':
     main()

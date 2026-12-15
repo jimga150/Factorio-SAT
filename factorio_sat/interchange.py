@@ -183,6 +183,15 @@ def main():
     parser.add_argument('--partial', type=argparse.FileType('r'), help='Partial interchange to base solution from')
     args = parser.parse_args()
 
+    for s in interchange(args.width, args.height, **vars(args)):
+        print(s)
+
+
+def interchange(*iargs, **kwargs) -> list[str]:
+
+    args = argparse.Namespace(**kwargs)
+    args.width, args.height = iargs
+
     if args.height < 1:
         raise RuntimeError('Height not positive')
 
@@ -241,14 +250,21 @@ def main():
     require_correct_transport_through_edges(grid)
 
     if args.partial is not None:
-        with args.partial:
-            belt_balancer.set_nonempty_tiles(grid, args.partial.read())
+
+        if not type(args.partial) is str:
+            with args.partial:
+                args.partial = args.partial.read()
+
+        belt_balancer.set_nonempty_tiles(grid, args.partial, (args.partial_offset_y, args.partial_offset_x))
+
+    ans = []
 
     for solution in grid.itersolve(solver=args.solver, ignore_colour=True):
-        print(json.dumps(solution.tolist()))
+        ans.append(json.dumps(solution.tolist()))
         if not args.all:
             break
 
+    return ans
 
 if __name__ == '__main__':
     main()

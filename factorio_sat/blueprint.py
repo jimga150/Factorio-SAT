@@ -290,18 +290,40 @@ def main():
 
     if args.mode == 'encode':
         while True:
-            tiles = np.array(json.loads(input()))
-            tiles = np.vectorize(read_tile)(tiles)
-            print(encode_blueprint(make_blueprint(tiles, args.label, TransportBeltLevel[args.level.upper()])))
+            print(blueprint_encode(input(), args.label, args.level)[0])
 
     elif args.mode == 'decode':
         while True:
-            decoded = decode_blueprint(input())
-            tiles = np.vectorize(write_tile)(import_blueprint(decoded))
-            print(json.dumps(tiles.tolist()))
+            print(blueprint_decode(input())[0])
     else:
         assert False
 
+def blueprint_encode(args: str | list[str], label: str = '', level: str = 'normal') -> list[str]:
+    ans = []
+
+    if type(args) is str:
+        args = [args]
+
+    for arg in args:
+        tiles = np.array(json.loads(arg))
+        tiles = np.vectorize(read_tile)(tiles)
+        ans.append(encode_blueprint(make_blueprint(tiles, label, TransportBeltLevel[level.upper()])))
+
+    return ans
+
+def blueprint_decode(args: str | list[str]) -> list[str]:
+    ans = []
+
+    if type(args) is str:
+        args = [args]
+
+    for arg in args:
+        decoded = decode_blueprint(arg)
+        # print(decoded)
+        tiles = np.vectorize(write_tile)(import_blueprint(decoded))
+        ans.append(json.dumps(tiles.tolist()))
+
+    return ans
 
 if __name__ == '__main__':
     main()

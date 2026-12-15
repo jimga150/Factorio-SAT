@@ -380,6 +380,15 @@ def main():
 
     args = parser.parse_args()
 
+    for s in belt_balancer(args.network, args.width, args.height, **vars(args)):
+        print(s)
+
+
+def belt_balancer(*iargs, **kwargs) -> list[str]:
+
+    args = argparse.Namespace(**kwargs)
+    args.network, args.width, args.height = iargs
+
     if args.underground_length == -1:
         args.underground_length = float('inf')
 
@@ -438,8 +447,12 @@ def main():
     optimisations.prevent_empty_along_underground(grid)
 
     if args.partial is not None:
-        with args.partial:
-            set_nonempty_tiles(grid, args.partial.read(), (args.partial_offset_y, args.partial_offset_x))
+
+        if not type(args.partial) is str:
+            with args.partial:
+                args.partial = args.partial.read()
+
+        set_nonempty_tiles(grid, args.partial, (args.partial_offset_y, args.partial_offset_x))
 
     if args.turn_90:
         setup_balancer_ends_90(grid, network, not args.ungroup_inputs, not args.ungroup_outputs, args.use_ends)
@@ -450,11 +463,14 @@ def main():
     else:
         setup_balancer_ends(grid, network, args.aligned, not args.ungroup_inputs, not args.ungroup_outputs, args.use_ends)
 
+    ans = []
+
     for solution in grid.itersolve(solver=args.solver, ignore_colour=True):
-        print(json.dumps(solution.tolist()))
+        ans.append(json.dumps(solution.tolist()))
         if not args.all:
             break
 
+    return ans
 
 if __name__ == '__main__':
     main()

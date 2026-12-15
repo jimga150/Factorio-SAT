@@ -342,7 +342,7 @@ def set_nonempty_tiles(grid: Grid, blueprint_or_json: str, offset: tuple[int, in
             grid.set_tile(col + offset_x, row + offset_y, tile)
 
 
-def main():
+def make_parser():
     parser = argparse.ArgumentParser(description='Creates a belt balancer from a splitter graph')
     parser.add_argument('network', type=argparse.FileType('r'), help='Splitter network')
     parser.add_argument('width', type=int, help='Belt balancer maximum width')
@@ -377,8 +377,12 @@ def main():
     parser.add_argument('--partial', type=argparse.FileType('r'), help='Partial balancer to base solution from')
     parser.add_argument('--partial-offset-y', type=int, default=0, help='Offsets partial balancer from the top edge of the grid')
     parser.add_argument('--partial-offset-x', type=int, default=0, help='Offsets partial balancer from the left edge of the grid')
+    return parser
 
-    args = parser.parse_args()
+
+def main():
+    args = make_parser().parse_args()
+
 
     for s in belt_balancer(args.network, args.width, args.height, **vars(args)):
         print(s)
@@ -386,7 +390,9 @@ def main():
 
 def belt_balancer(*iargs, **kwargs) -> list[str]:
 
-    args = argparse.Namespace(**kwargs)
+    # start from the command line defaults, so callers only pass what they change
+    args = argparse.Namespace(**{a.dest: a.default for a in make_parser()._actions})
+    vars(args).update(kwargs)
     args.network, args.width, args.height = iargs
 
     if args.underground_length == -1:

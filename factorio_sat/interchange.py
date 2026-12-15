@@ -171,7 +171,7 @@ def require_correct_transport_through_edges(grid: Grid):
         grid.clauses += library_equals(forward_flow + invert_components(backward_flow), grid.height + len(backward_edge), grid.pool)
 
 
-def main():
+def make_parser():
     parser = argparse.ArgumentParser(description='Finds an interchange for building composite balancers')
     parser.add_argument('width', type=int, help='Interchange width')
     parser.add_argument('height', type=int, help='Combined balancer size')
@@ -181,7 +181,11 @@ def main():
     parser.add_argument('--all', action='store_true', help='Generate all belt balancers')
     parser.add_argument('--solver', type=str, default='Glucose3', help='Backend SAT solver to use')
     parser.add_argument('--partial', type=argparse.FileType('r'), help='Partial interchange to base solution from')
-    args = parser.parse_args()
+    return parser
+
+
+def main():
+    args = make_parser().parse_args()
 
     for s in interchange(args.width, args.height, **vars(args)):
         print(s)
@@ -189,7 +193,9 @@ def main():
 
 def interchange(*iargs, **kwargs) -> list[str]:
 
-    args = argparse.Namespace(**kwargs)
+    # start from the command line defaults, so callers only pass what they change
+    args = argparse.Namespace(**{a.dest: a.default for a in make_parser()._actions})
+    vars(args).update(kwargs)
     args.width, args.height = iargs
 
     if args.height < 1:

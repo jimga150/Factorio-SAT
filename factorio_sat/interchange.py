@@ -393,6 +393,10 @@ def interchange(*iargs, **kwargs) -> list[str]:
     if args.height % 2 == 1:
         raise RuntimeError('Height not multiple of 2')
 
+    if args.height // 4 > 2 * args.width:
+        # too narrow. Not an error per se, but we know this simply isnt possible given how require_correct_transport_through_edges works
+        return []
+
     grid = Grid(args.width, args.height, 2, args.underground_length)
 
     # No splitters

@@ -360,6 +360,78 @@ def make_flexible_interchange(
     return ans
 
 
+def io_aligner(
+        input_y_coords: list[int],
+        output_y_coords: list[int],
+        width: int,
+        height: int,
+        underground_length: int,
+        solver: str = "Glucose3",
+        all: bool = False
+    ) -> list[str]:
+    assert width > 0
+
+    assert len(input_y_coords) > 0
+
+    assert len(input_y_coords) == len(output_y_coords), f"{len(input_y_coords)=} != {len(output_y_coords)=}"
+
+    assert height >= max(input_y_coords)
+    assert min(input_y_coords) >= 0
+
+    assert height >= max(output_y_coords)
+    assert min(output_y_coords) >= 0
+
+    grid = Grid(width, height, 1, underground_length, force_straight_inputs=False)
+
+    grid.block_underground_through_edges()
+    grid.prevent_bad_undergrounding()
+    grid.prevent_bad_colouring()
+    grid.prevent_intersection()
+    grid.enforce_maximum_underground_length()
+    grid.block_belts_through_edges((False, True))  # stops top and bottom edges from having IOs
+
+    # No splitters
+    for tile in grid.iterate_tiles():
+        grid.clauses.append([-tile.is_splitter])
+
+    # throw these optimizations down for now
+    optimisations.prevent_mergeable_underground(grid)
+    optimisations.prevent_belt_hooks(grid)
+    optimisations.prevent_semicircles(grid)
+    optimisations.prevent_small_loops(grid)
+    optimisations.prevent_underground_hook(grid)
+    optimisations.prevent_zigzags(grid)
+    optimisations.prevent_empty_along_underground(grid)
+    optimisations.expand_underground(grid)
+
+    # set up IOs: populate belt tiles at given Y coords and set colors
+    for y in range(grid.height):
+        in_tile = grid.get_tile_instance(0, y)
+        grid.clauses += [[-in_tile.is_output]]
+        if y in input_y_coords:
+            grid.clauses += [[in_tile.input_direction[Direction.RIGHT]]]
+            grid.clauses += set_number(0, in_tile.colour)
+        else:
+            grid.clauses += [[-in_tile.input_direction[Direction.RIGHT]]]
+
+        out_tile = grid.get_tile_instance(grid.width-1, y)
+        grid.clauses += [[-out_tile.is_input]]
+        if y in output_y_coords:
+            grid.clauses += [[out_tile.output_direction[Direction.RIGHT]]]
+            grid.clauses += set_number(0, out_tile.colour)
+        else:
+            grid.clauses += [[-out_tile.output_direction[Direction.RIGHT]]]
+
+    ans = []
+    
+    for solution in grid.itersolve(solver=solver, ignore_colour=True):
+        ans.append(json.dumps(solution.tolist()))
+        if not all:
+            break
+    
+    return ans
+
+
 def make_parser():
     parser = argparse.ArgumentParser(description='Finds an interchange for building composite balancers')
     parser.add_argument('width', type=int, help='Interchange width')

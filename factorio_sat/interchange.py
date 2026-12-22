@@ -431,6 +431,8 @@ def interchange(*iargs, **kwargs) -> list[str]:
     grid.prevent_intersection()
     grid.enforce_maximum_underground_length()
 
+    optimisations.expand_underground(grid)
+
     if args.rot_symmetry:
         require_rotational_symmetry(grid)
         optimisations.expand_underground(grid)

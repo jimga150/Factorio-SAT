@@ -38,7 +38,8 @@ class Grid(FactorioGrid[TileTemplate, Dict[str, Any]]):
             underground_length: int = 4,
             extras: CompositeTemplateParams = {},
             pool: Optional[IDPool] = None,
-            edge_mode: EdgeModeType = EdgeMode.NO_WRAP
+            edge_mode: EdgeModeType = EdgeMode.NO_WRAP,
+            force_straight_inputs: bool = True
     ):
         assert colours is None or colours >= 1
         assert underground_length >= 0
@@ -219,11 +220,12 @@ class Grid(FactorioGrid[TileTemplate, Dict[str, Any]]):
                     self.clauses.append([-tile.is_input])
                     self.clauses.append([-tile.is_output])
 
-        # make input belts straight
-        for x in range(self.width):
-            for y in range(self.height):
-                tile = self.get_tile_instance(x, y)
-                self.clauses += implies([tile.is_input], set_numbers_equal(tile.input_direction, tile.output_direction))
+        if force_straight_inputs:
+            # make input belts straight
+            for x in range(self.width):
+                for y in range(self.height):
+                    tile = self.get_tile_instance(x, y)
+                    self.clauses += implies([tile.is_input], set_numbers_equal(tile.input_direction, tile.output_direction))
 
     def set_tile(self, x: int, y: int, tile: BaseTile):
         tile_instance = self.get_tile_instance(x, y)

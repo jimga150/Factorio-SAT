@@ -50,11 +50,11 @@ def setup_balancer_input(grid: Grid, tiles: Sequence[TileTemplate], direction: i
         for tile in tiles:
             grid.clauses += [[tile.input_direction[direction]]]
     else:
-        grid.clauses += quadratic_one(offsets)
-        for di, literal in enumerate(offsets):
-            consequences = []
+        if group:
+            grid.clauses += quadratic_one(offsets)
+            for di, literal in enumerate(offsets):
+                consequences = []
 
-            if group:
                 # group all inputs to the top <count> tiles
                 for i, tile in enumerate(tiles):
                     if i in range(di, di + count):
@@ -63,24 +63,33 @@ def setup_balancer_input(grid: Grid, tiles: Sequence[TileTemplate], direction: i
                         consequences += set_all_false(tile.all_direction)
                     else:
                         consequences += [[-tile.input_direction[direction]], [tile.is_belt]]
-            else:
-                # inputs can be anywhere as long as there are <count> of them
 
-                # get count of inputs
-                is_inputs = [tile.input_direction[direction] for tile in tiles]
-                act_input_count = [grid.pool._next() for _ in range(bin_length(len(is_inputs)+1))]
-                consequences += get_popcount(is_inputs, act_input_count, grid.pool._next)
+                grid.clauses += implies([literal], consequences)
+        else:
+            # inputs can be anywhere as long as there are <count> of them
 
-                # set count equal to "count" as binary
-                des_input_count = [grid.pool._next() for _ in range(bin_length(len(is_inputs) + 1))]
-                consequences += set_number(count, des_input_count)
-                consequences += set_numbers_equal(des_input_count, act_input_count)
+            # get count of inputs
+            is_inputs = [tile.input_direction[direction] for tile in tiles]
+            act_input_count = [grid.pool._next() for _ in range(bin_length(len(is_inputs)+1))]
+            grid.clauses += get_popcount(is_inputs, act_input_count, grid.pool._next)
 
-            grid.clauses += implies([literal], consequences)
+            # set count equal to "count" as binary
+            des_input_count = [grid.pool._next() for _ in range(bin_length(len(is_inputs) + 1))]
+            grid.clauses += set_number(count, des_input_count)
+            grid.clauses += set_numbers_equal(des_input_count, act_input_count)
+
+            
     return offsets
 
 
-def setup_balancer_output(grid: Grid, tiles: Sequence[TileTemplate], direction: int, count: int, group: bool = True, rest_empty: bool = True):
+def setup_balancer_output(
+        grid: Grid,
+        tiles: Sequence[TileTemplate],
+        direction: int,
+        count: int,
+        group: bool = True,
+        rest_empty: bool = True
+    ):
     assert count <= len(tiles)
     offsets = [grid.allocate_variable() for _ in range(len(tiles) - count)]
 
@@ -88,11 +97,11 @@ def setup_balancer_output(grid: Grid, tiles: Sequence[TileTemplate], direction: 
         for tile in tiles:
             grid.clauses += [[tile.output_direction[direction]], [tile.is_belt]]
     else:
-        grid.clauses += quadratic_one(offsets)
-        for di, literal in enumerate(offsets):
-            consequences = []
+        if group:
+            grid.clauses += quadratic_one(offsets)
+            for di, literal in enumerate(offsets):
+                consequences = []
 
-            if group:
                 # group all outputs to the top <count> tiles
                 for i, tile in enumerate(tiles):
                     if i in range(di, di + count):
@@ -101,20 +110,23 @@ def setup_balancer_output(grid: Grid, tiles: Sequence[TileTemplate], direction: 
                         consequences += set_all_false(tile.all_direction)
                     else:
                         consequences += [[-tile.output_direction[direction]]]
-            else:
-                # outputs can be anywhere as long as there are <count> of them
 
-                # get count of outputs
-                is_outputs = [tile.output_direction[direction] for tile in tiles]
-                act_output_count = [grid.pool._next() for _ in range(bin_length(len(is_outputs) + 1))]
-                consequences += get_popcount(is_outputs, act_output_count, grid.pool._next)
+                grid.clauses += implies([literal], consequences)
 
-                # set count equal to "count" as binary
-                des_output_count = [grid.pool._next() for _ in range(bin_length(len(is_outputs) + 1))]
-                consequences += set_number(count, des_output_count)
-                consequences += set_numbers_equal(des_output_count, act_output_count)
+        else:
+            # outputs can be anywhere as long as there are <count> of them
 
-            grid.clauses += implies([literal], consequences)
+            # get count of outputs
+            is_outputs = [tile.output_direction[direction] for tile in tiles]
+            act_output_count = [grid.pool._next() for _ in range(bin_length(len(is_outputs) + 1))]
+            grid.clauses += get_popcount(is_outputs, act_output_count, grid.pool._next)
+
+            # set count equal to "count" as binary
+            des_output_count = [grid.pool._next() for _ in range(bin_length(len(is_outputs) + 1))]
+            grid.clauses += set_number(count, des_output_count)
+            grid.clauses += set_numbers_equal(des_output_count, act_output_count)
+
+            
     return offsets
 
 

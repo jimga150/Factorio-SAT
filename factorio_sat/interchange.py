@@ -397,7 +397,7 @@ def interchange(*iargs, **kwargs) -> list[str]:
         # too narrow. Not an error per se, but we know this simply isnt possible given how require_correct_transport_through_edges works
         return []
 
-    grid = Grid(args.width, args.height, 2, args.underground_length)
+    grid = Grid(args.width, args.height, 2, args.underground_length, force_straight_inputs=False)
 
     # No splitters
     for tile in grid.iterate_tiles():

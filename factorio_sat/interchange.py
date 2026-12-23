@@ -180,6 +180,7 @@ def io_aligner(
         width: int,
         height: int,
         underground_length: int,
+        inputs_straight: bool = False,
         solver: str = "Glucose3",
         all: bool = False
     ) -> list[str]:
@@ -195,7 +196,7 @@ def io_aligner(
     assert height >= max(output_y_coords)
     assert min(output_y_coords) >= 0
 
-    grid = Grid(width, height, 1, underground_length, force_straight_inputs=False)
+    grid = Grid(width, height, 1, underground_length, force_straight_inputs=inputs_straight)
 
     grid.block_underground_through_edges()
     grid.prevent_bad_undergrounding()

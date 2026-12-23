@@ -438,6 +438,12 @@ def belt_balancer(*iargs, **kwargs) -> list[str]:
 
     network = deduplicate_network(network)
 
+    if sum(network.values()) > (args.width*args.height) // 2:
+        # this grid physically cannot fit the amount of splitters this balancer would require
+        # skip call to create_balancer, since it would throw an exception
+        # when it tries to write the clause to enforce splitter count
+        return []
+
     grid = create_balancer(network, args.width, args.height, args.underground_length)
     grid.prevent_intersection()
 
